@@ -1,0 +1,60 @@
+/// The answers, with the fields most programs need. Fields not listed here are ignored.
+/// Amounts are strings, as the API sends them: they can be larger than a `u64`.
+namespace blockfrost
+
+@derive(std.Json, Eq, Show)
+pub struct Block {
+    hash: str,
+    height: Option<u64>,
+    slot: Option<u64>,
+    epoch: Option<u64>,
+    time: u64,
+    size: u64,
+    tx_count: u64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Epoch {
+    epoch: u64,
+    start_time: u64,
+    end_time: u64,
+    block_count: u64,
+    tx_count: u64,
+}
+
+/// `unit` is `lovelace`, or a policy id followed by the asset name in hex.
+@derive(std.Json, Eq, Show)
+pub struct Amount {
+    unit: str,
+    quantity: str,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Tx {
+    hash: str,
+    block: str,
+    block_height: u64,
+    slot: u64,
+    fees: str,
+    size: u64,
+    utxo_count: u64,
+    valid_contract: bool,
+    output_amount: Vec<Amount>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Address {
+    address: str,
+    amount: Vec<Amount>,
+    stake_address: Option<str>,
+    script: bool,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Utxo {
+    tx_hash: str,
+    output_index: u64,
+    amount: Vec<Amount>,
+    data_hash: Option<str>,
+    inline_datum: Option<str>,
+}

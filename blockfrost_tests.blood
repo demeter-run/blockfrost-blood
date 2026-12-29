@@ -1,0 +1,28 @@
+namespace blockfrost
+
+test "a block is read, and the fields we don't list are ignored" {
+    provide { http.Client.Stub(.empty()), WithKey("a-key") } {
+        http.ClientStubCtrl.on_get("/api/v0/blocks/latest", 200, r#"{"hash":"ab","height":7,"slot":9,"epoch":1,"time":1,"size":3,"tx_count":2,"fees":null,"next_block":null}"#)
+        let api = Api.Http.Client { base: PREPROD }
+        assert api.latest_block()?.height == .Some(7)
+        assert http.ClientStubCtrl.requests()[0].headers.get("project_id") == .Some("a-key")
+    }
+}
+
+test "utxos carry their assets, and a missing datum is None" {
+    provide { http.Client.Stub(.empty()), WithKey("a-key") } {
+        http.ClientStubCtrl.on_get("/api/v0/addresses/addr_test1/utxos", 200, r#"[{"tx_hash":"cd","output_index":0,"amount":[{"unit":"lovelace","quantity":"5"}],"data_hash":null,"inline_datum":null}]"#)
+        let found = Api.Http.Client { base: PREPROD }.utxos("addr_test1")?
+        assert found.len() == 1
+        assert found[0].amount[0].quantity == "5"
+        assert found[0].inline_datum == .None
+    }
+}
+
+test "a refused key is an error" {
+    provide { http.Client.Stub(.empty()), WithKey("wrong") } {
+        http.ClientStubCtrl.on_get("/api/v0/blocks/latest", 401, "")
+        let refused = try { let _ = Api.Http.Client { base: PREPROD }.latest_block()?; false } catch { _ => true }
+        assert refused
+    }
+}

@@ -1,0 +1,59 @@
+/// A small client for Blockfrost-compatible Cardano APIs.
+///
+/// [[Api]] lists the endpoints; `@derive(http.Api)` turns that list into the client.
+/// [[WithKey]] sends the API key with every request.
+namespace blockfrost
+
+/// Base URLs of the Blockfrost-compatible API that Demeter hosts, one per network.
+pub const MAINNET: str = "https://cardano-mainnet.blockfrost-m1.dmtr.host/api/v0"
+pub const PREPROD: str = "https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0"
+pub const PREVIEW: str = "https://cardano-preview.blockfrost-m1.dmtr.host/api/v0"
+
+/// The endpoints this client knows. To add one, write its path and the type it returns.
+@derive(http.Api)
+pub service Api {
+    @http.get(path: "/blocks/latest")
+    fn latest_block() -> Block
+
+    /// `id` is a block hash or a block number.
+    @http.get(path: "/blocks/{id}")
+    fn block(id: str) -> Block
+
+    @http.get(path: "/epochs/latest")
+    fn latest_epoch() -> Epoch
+
+    @http.get(path: "/epochs/{number}")
+    fn epoch(number: u64) -> Epoch
+
+    @http.get(path: "/txs/{hash}")
+    fn tx(hash: str) -> Tx
+
+    @http.get(path: "/addresses/{address}")
+    fn address(address: str) -> Address
+
+    /// The first 100 unspent outputs of an address.
+    @http.get(path: "/addresses/{address}/utxos")
+    fn utxos(address: str) -> Vec<Utxo>
+}
+
+/// Sends `key` in the `project_id` header of every request.
+pub layer WithKey(key: str): http.Call needs { http.Client } {
+    fn open(req: http.ClientRequest) -> http.OpenedResponse fails { http.ClientError } {
+        let signed = try { req.clone().with_header("project_id", key)? } catch {
+            err => fail http.ClientError.Request {
+                method: req.method,
+                url: req.url.clone(),
+                kind: http.RequestError.InvalidHeader { err },
+            }
+        }
+        http.Client.open(signed)?
+    }
+
+    fn read_body(mut handle: http.BodyHandle, max_bytes: u64) -> http.ClientBodyChunk fails { http.ClientError } {
+        http.Client.read_body(mut handle, max_bytes)?
+    }
+
+    fn close_body(move handle: http.BodyHandle) fails { http.ClientError } {
+        http.Client.close_body(move handle)?
+    }
+}

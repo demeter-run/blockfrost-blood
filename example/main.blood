@@ -1,0 +1,38 @@
+/// Prints the latest block, its epoch, and what an address holds.
+///
+///     DEMETER_API_KEY=... blood run example.main
+///     DEMETER_API_KEY=... blood run example.main -- addr_test1...
+namespace example
+
+pub fn main() fails { http.ClientError, std.sys.IoError } {
+    provide { http.Client.Host } {
+        let key = std.sys.Env.var("DEMETER_API_KEY") ?? ""
+        if key == "" {
+            std.sys.Stdio.eprintln("Set DEMETER_API_KEY to the key of a preprod Blockfrost port: https://console.demeter.run")
+            return
+        }
+
+        provide { blockfrost.WithKey(key) } {
+            try { report(std.sys.Env.arg(0))? } catch {
+                http.ClientError.Response { status: 401, .. } => std.sys.Stdio.eprintln("The API refused the key.")
+                e => fail e
+            }
+        }
+    }
+}
+
+fn report(address: Option<str>) needs { http.Call, std.sys.Stdio } fails { http.ClientError, std.sys.IoError } {
+    let cardano = blockfrost.Api.Http.Client { base: blockfrost.PREPROD }
+
+    let tip = cardano.latest_block()?
+    std.sys.Stdio.write_out("block ${tip.height ?? 0}: ${tip.tx_count} txs\n")?
+
+    let epoch = cardano.latest_epoch()?
+    std.sys.Stdio.write_out("epoch ${epoch.epoch}: ${epoch.block_count} blocks, ${epoch.tx_count} txs\n")?
+
+    if address is .Some(a) {
+        for coin in cardano.address(a)?.amount {
+            std.sys.Stdio.write_out("${coin.quantity} ${coin.unit}\n")?
+        }
+    }
+}
