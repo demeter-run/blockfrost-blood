@@ -26,3 +26,14 @@ test "a refused key is an error" {
         assert refused
     }
 }
+
+test "a Demeter key picks the host and goes in Demeter's header" {
+    provide { http.Client.Stub(.empty()), WithDemeterKey("a-key", .Preview) } {
+        http.ClientStubCtrl.on_get("/api/v0/blocks/latest", 200, r#"{"hash":"ab","height":7,"slot":9,"epoch":1,"time":1,"size":3,"tx_count":2}"#)
+        assert demeter().latest_block()?.height == .Some(7)
+        let sent = http.ClientStubCtrl.requests()
+        assert sent[0].url == "https://cardano-preview.blockfrost-m1.dmtr.host/api/v0/blocks/latest"
+        assert sent[0].headers.get("dmtr-api-key") == .Some("a-key")
+        assert sent[0].headers.get("project_id") == .None
+    }
+}

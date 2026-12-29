@@ -12,7 +12,7 @@ pub fn main() fails { http.ClientError, std.sys.IoError } {
             return
         }
 
-        provide { blockfrost.WithKey(key) } {
+        provide { blockfrost.WithDemeterKey(key, .Preprod) } {
             try { report(std.sys.Env.arg(0))? } catch {
                 http.ClientError.Response { status: 401, .. } => std.sys.Stdio.eprintln("The API refused the key.")
                 e => fail e
@@ -21,8 +21,8 @@ pub fn main() fails { http.ClientError, std.sys.IoError } {
     }
 }
 
-fn report(address: Option<str>) needs { http.Call, std.sys.Stdio } fails { http.ClientError, std.sys.IoError } {
-    let cardano = blockfrost.Api.Http.Client { base: blockfrost.PREPROD }
+fn report(address: Option<str>) needs { http.Call, blockfrost.Demeter, std.sys.Stdio } fails { http.ClientError, std.sys.IoError } {
+    let cardano = blockfrost.demeter()
 
     let tip = cardano.latest_block()?
     std.sys.Stdio.write_out("block ${tip.height ?? 0}: ${tip.tx_count} txs\n")?

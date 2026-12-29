@@ -4,8 +4,8 @@ A small client for Blockfrost-compatible Cardano APIs, written in
 [Blood](https://github.com/anomalyco/blood).
 
 ```rust
-provide { http.Client.Host, blockfrost.WithKey(key) } {
-    let cardano = blockfrost.Api.Http.Client { base: blockfrost.PREPROD }
+provide { http.Client.Host, blockfrost.WithDemeterKey(key, .Preprod) } {
+    let cardano = blockfrost.demeter()
     let tip = cardano.latest_block()?
     std.sys.Stdio.write_out("block ${tip.height ?? 0}: ${tip.tx_count} txs\n")?
 }
@@ -30,8 +30,8 @@ blood run example.main
 It prints the latest block and its epoch:
 
 ```text
-block 5588113: 6 txs
-epoch 334: 10754 blocks, 21875 txs
+block 5588147: 13 txs
+epoch 334: 10788 blocks, 22095 txs
 ```
 
 Pass an address to see what it holds: `blood run example.main -- addr_test1...`
@@ -71,7 +71,7 @@ Package {
     deps: [
         Dep {
             name: "blockfrost"
-            source: .Git { url: "https://github.com/demeter-run/blockfrost-blood.git", tag: "v0.1.0" }
+            source: .Git { url: "https://github.com/demeter-run/blockfrost-blood.git", tag: "v0.2.0" }
             caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler]
         }
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
@@ -84,9 +84,17 @@ Package {
 }
 ```
 
-`blockfrost.MAINNET`, `PREPROD` and `PREVIEW` are Demeter's hosts. For any other
-Blockfrost-compatible API, set `base` to its URL. `WithKey` sends the key in the `project_id`
-header.
+## Other providers
+
+`WithDemeterKey` is a shortcut for our own API, not a requirement. For any other
+Blockfrost-compatible API, use `WithKey`, which sends the key in the `project_id` header, and give
+the client its URL:
+
+```rust
+provide { http.Client.Host, blockfrost.WithKey(key) } {
+    let cardano = blockfrost.Api.Http.Client { base: "https://example.com/api/v0" }
+}
+```
 
 ## Tests
 

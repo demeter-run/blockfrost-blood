@@ -1,7 +1,7 @@
 /// A small client for Blockfrost-compatible Cardano APIs.
 ///
 /// [[Api]] lists the endpoints; `@derive(http.Api)` turns that list into the client.
-/// [[WithKey]] sends the API key with every request.
+/// [[WithDemeterKey]] is the short way in for Demeter; [[WithKey]] works with any other provider.
 namespace blockfrost
 
 /// Base URLs of the Blockfrost-compatible API that Demeter hosts, one per network.
@@ -36,17 +36,11 @@ pub service Api {
     fn utxos(address: str) -> Vec<Utxo>
 }
 
-/// Sends `key` in the `project_id` header of every request.
+/// Sends `key` in the `project_id` header of every request. Works with any provider:
+/// you choose the `base` of the [[Api]] client.
 pub layer WithKey(key: str): http.Call needs { http.Client } {
     fn open(req: http.ClientRequest) -> http.OpenedResponse fails { http.ClientError } {
-        let signed = try { req.clone().with_header("project_id", key)? } catch {
-            err => fail http.ClientError.Request {
-                method: req.method,
-                url: req.url.clone(),
-                kind: http.RequestError.InvalidHeader { err },
-            }
-        }
-        http.Client.open(signed)?
+        http.Client.open(signed(req, "project_id", key)?)?
     }
 
     fn read_body(mut handle: http.BodyHandle, max_bytes: u64) -> http.ClientBodyChunk fails { http.ClientError } {
@@ -55,5 +49,53 @@ pub layer WithKey(key: str): http.Call needs { http.Client } {
 
     fn close_body(move handle: http.BodyHandle) fails { http.ClientError } {
         http.Client.close_body(move handle)?
+    }
+}
+
+/// The networks Demeter serves. A key belongs to one of them.
+@derive(Copy, Eq, Show)
+pub enum Network { Mainnet, Preprod, Preview }
+
+/// Where Demeter's API for the chosen network lives. [[WithDemeterKey]] provides it.
+pub service Demeter {
+    fn base() -> str
+}
+
+/// The short way in for Demeter: takes the key of a port and its network, and [[demeter]]
+/// returns the client. The key goes in the `dmtr-api-key` header.
+pub layer WithDemeterKey(key: str, network: Network): http.Call, Demeter needs { http.Client } {
+    fn open(req: http.ClientRequest) -> http.OpenedResponse fails { http.ClientError } {
+        http.Client.open(signed(req, "dmtr-api-key", key)?)?
+    }
+
+    fn read_body(mut handle: http.BodyHandle, max_bytes: u64) -> http.ClientBodyChunk fails { http.ClientError } {
+        http.Client.read_body(mut handle, max_bytes)?
+    }
+
+    fn close_body(move handle: http.BodyHandle) fails { http.ClientError } {
+        http.Client.close_body(move handle)?
+    }
+
+    fn base() -> str {
+        match network {
+            .Mainnet => MAINNET
+            .Preprod => PREPROD
+            .Preview => PREVIEW
+        }
+    }
+}
+
+/// The client for the network given to [[WithDemeterKey]].
+pub fn demeter() -> Api.Http.Client needs { Demeter } {
+    Api.Http.Client { base: Demeter.base() }
+}
+
+fn signed(req: http.ClientRequest, header: str, key: str) -> http.ClientRequest fails { http.ClientError } {
+    try { req.clone().with_header(header, key)? } catch {
+        err => fail http.ClientError.Request {
+            method: req.method,
+            url: req.url.clone(),
+            kind: http.RequestError.InvalidHeader { err },
+        }
     }
 }
