@@ -18,7 +18,7 @@ provide { http.Client.Host, blockfrost.WithKey(key) } {
 ## Run the example
 
 You need Blood 0.0.26 ([install it](https://github.com/anomalyco/blood#get-started)) and the key of
-a preprod Blockfrost port, free from the [Demeter Console](https://console.demeter.run).
+a preprod Blockfrost port, free from [Demeter](https://demeter.run).
 
 ```sh
 git clone https://github.com/demeter-run/blockfrost-blood
